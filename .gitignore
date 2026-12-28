@@ -1,0 +1,10 @@
+# Your own data: never in the repository
+shots/
+snapnote-state.json
+snapnote.log
+*.tmp
+backups/
+# Made on your PC or downloaded separately
+SnapNote.lnk
+whisper/
+__pycache__/

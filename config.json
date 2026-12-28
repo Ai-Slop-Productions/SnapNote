@@ -1,0 +1,69 @@
+{
+  "hold_key": "ctrl+shift",
+  "drag_start_px": 6,
+  "press_enter_in_chat": false,
+  "dictation_language": "en",
+  "wait_after_image_ms": 600,
+  "shots_folder": "",
+  "targets": [
+    {
+      "name": "Claude",
+      "color": "#D97757",
+      "app_exe": [
+        "claude.exe"
+      ]
+    },
+    {
+      "name": "Codex",
+      "color": "#10A37F",
+      "app_exe": [
+        "chatgpt.exe",
+        "codex.exe"
+      ],
+      "app_path_contains": [
+        "OpenAI.Codex",
+        "\\Codex\\"
+      ]
+    },
+    {
+      "name": "Browser",
+      "kind": "browser",
+      "color": "#3B82F6",
+      "app_exe": [
+        "firefox.exe",
+        "chrome.exe",
+        "msedge.exe",
+        "brave.exe",
+        "opera.exe",
+        "vivaldi.exe"
+      ]
+    },
+    {
+      "name": "Chat apps",
+      "kind": "window",
+      "color": "#5865F2",
+      "app_exe": [
+        "discord.exe",
+        "discordcanary.exe",
+        "discordptb.exe",
+        "element.exe",
+        "line.exe",
+        "messenger.exe",
+        "ms-teams.exe",
+        "signal.exe",
+        "skype.exe",
+        "slack.exe",
+        "teams.exe",
+        "telegram.exe",
+        "viber.exe",
+        "wechat.exe",
+        "weixin.exe",
+        "whatsapp.exe",
+        "whatsapp.root.exe"
+      ]
+    }
+  ],
+  "new_chat_wait_ms": 1500,
+  "attach_video_file": true,
+  "wait_after_video_ms": 2500
+}
