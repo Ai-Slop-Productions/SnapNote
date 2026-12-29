@@ -47,7 +47,8 @@ It was built and used on Windows 11. Other versions are not tested.
   service you choose (Google Lens, Bing, TinEye or Yandex).
 - **Reads on your PC:** it watches the mouse and keyboard for its shortcut, looks at window titles, and reads the chat lists that the
   Claude and Codex apps keep on this PC. To suggest the right chat it also reads the text of your recent Claude chats there (it only
-  counts words, in memory). None of that is sent anywhere.
+  counts words, in memory). If you pick WhatsApp it reads the chat names WhatsApp shows, not the messages, and remembers up to 40 of
+  them in `snapnote-state.json`. None of that is sent anywhere.
 - Screenshots are kept until you delete them. Check for private details before you send one.
 
 SnapNote is an independent project. It is not made or endorsed by the companies whose apps it works with, and an update of one of those
