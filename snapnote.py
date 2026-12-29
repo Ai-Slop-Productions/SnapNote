@@ -56,8 +56,14 @@ import tkinter as tk  # noqa: E402
 import tkinter.font as tkfont  # noqa: E402
 from PIL import Image, ImageChops, ImageDraw, ImageStat, ImageEnhance, ImageFilter, ImageFont, ImageGrab, ImageTk  # noqa: E402
 
-HERE = Path(__file__).resolve().parent
-CONFIG_PATH = HERE / "config.json"
+VERSION = "1.0.0"
+INSTALLED = bool(getattr(sys, "frozen", False))  # the installed SnapNote.exe, not the Python file
+HERE = Path(__file__).resolve().parent  # what comes with SnapNote
+PROGRAM = Path(sys.executable if INSTALLED else __file__).resolve()
+# Your own things. Installed: your user folder, so an update or uninstall never touches them. Python file: next to it, as always.
+DATA = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "SnapNote" if INSTALLED else HERE
+DATA.mkdir(parents=True, exist_ok=True)
+CONFIG_PATH = DATA / "config.json"
 ICON_ON = HERE / "icons" / "snapnote.ico"
 ICON_PAUSED = HERE / "icons" / "snapnote-paused.ico"
 ICON_WAITING = HERE / "icons" / "snapnote-waiting.ico"
@@ -65,7 +71,7 @@ STARTUP_LINK = Path(os.environ.get("APPDATA", str(HERE))) / "Microsoft" / "Windo
 STARTED = time.time()  # a newer snapnote.py than this means a restart picks up changes
 
 if sys.stdout is None:  # started without a console window (pythonw / the shortcut): keep messages in a file
-    sys.stdout = sys.stderr = open(HERE / "snapnote.log", "a", encoding="utf-8", buffering=1)
+    sys.stdout = sys.stderr = open(DATA / "snapnote.log", "a", encoding="utf-8", buffering=1)
 
 # ---------------------------------------------------------------- Win32 plumbing
 
@@ -1612,7 +1618,7 @@ class Capture:
             self.say("No microphone found. Check it is plugged in, then click the arrow next to the microphone.")
             return
         whisper.start()  # loads the model while you talk
-        language = self.app.cfg.get("dictation_language", "en")
+        language = self.app.cfg.get("dictation_language", "auto")
         self.voice_rec = VoiceRecorder(ffmpeg, mic, "en" if language.lower().startswith("en") else language,
                                        words=self.app.voice_words())
         self.voice_rec.start()
@@ -4015,7 +4021,7 @@ CHAT_LINKS = {"Claude": "claude://claude.ai/epitaxy/{}",  # opens one specific c
               "Codex": "codex://threads/{}"}
 CHATS_SHOWN = 6  # recent chats listed per app
 CHAT_ROWS = 7  # rows the panel shows at a time (scroll or type for the rest)
-STATE_PATH = HERE / "snapnote-state.json"  # remembers the chat you picked last, per app
+STATE_PATH = DATA / "snapnote-state.json"  # remembers the chat you picked last, per app
 
 
 _chat_files = {}  # file -> (changed time, contents): unchanged chat files are not read again
@@ -4663,7 +4669,7 @@ class PSHelper:
 
 prompt_focus = PSHelper("prompt-focus", PROMPT_FOCUS_PS)
 
-WHISPER_DIR = HERE / "whisper"  # whisper.cpp (github.com/ggml-org/whisper.cpp, b5454) + its "small" model
+WHISPER_DIR = DATA / "whisper"  # whisper.cpp (github.com/ggml-org/whisper.cpp, b5454) + its "small" model
 WHISPER_PORT = 8178
 
 
@@ -5875,7 +5881,8 @@ WM_TRAY, WM_ALREADY, WM_STOP = WM_APP + 1, WM_APP + 2, WM_APP + 3
 WM_RBUTTONUP = 0x205
 MF_CHECKED, MF_POPUP = 0x8, 0x10
 HOLD_KEYS = [("ctrl+shift", "Ctrl + Shift + drag"), ("ctrl+alt", "Ctrl + Alt + drag")]
-DICTATION = [("en", "English"), ("nl", "Nederlands"), ("auto", "Both (a little slower)")]
+# (a fixed language makes Whisper translate the other one into it: Dutch came out as English, 2026-12-29)
+DICTATION = [("auto", "Automatic (what you speak)"), ("en", "Always English"), ("nl", "Always Dutch (Nederlands)")]
 LOOKS = [("auto", "Follow Windows"), ("dark", "Dark"), ("light", "Light")]
 COLORS = [("blue", "Blue"), ("coral", "Coral"), ("green", "Green"), ("violet", "Violet")]
 NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
@@ -5989,7 +5996,7 @@ class Tray(threading.Thread):
                 self._menu()
                 return 0
             if msg == WM_ALREADY:  # SnapNote was started again
-                if Path(__file__).stat().st_mtime > STARTED:  # code changed since we started: make way
+                if PROGRAM.stat().st_mtime > STARTED:  # code changed since we started: make way
                     self.app.events.put(("quit",))
                 elif not wparam:  # you clicked its shortcut on purpose (wparam 1: Windows started it: nothing shows)
                     self.app.events.put(("already",))
@@ -6076,7 +6083,7 @@ class Tray(threading.Thread):
         now = self.app.state.get("microphone") if self.app.state.get("microphone") in mics else (mics[0] if mics else None)
         if mics:
             choose("Microphone", "microphone", [(m, m) for m in mics], now)
-        choose("Dictation language", "dictation_language", DICTATION, cfg.get("dictation_language", "en"))
+        choose("Dictation language", "dictation_language", DICTATION, cfg.get("dictation_language", "auto"))
         look = user32.CreatePopupMenu()
         for value, text in LOOKS:
             item(look, text, "look", value, value == cfg.get("look", "auto"))
@@ -6495,7 +6502,7 @@ document.getElementById("f").submit();
         self.capture.start_timer()
 
     def shots_folder(self):
-        folder = Path(self.cfg.get("shots_folder") or HERE / "shots")
+        folder = Path(self.cfg.get("shots_folder") or DATA / "shots")
         folder.mkdir(parents=True, exist_ok=True)
         return folder
 
@@ -6826,7 +6833,8 @@ document.getElementById("f").submit();
 
 
 def load_config():
-    with open(CONFIG_PATH, encoding="utf-8") as f:
+    # (just installed: the settings it comes with)
+    with open(CONFIG_PATH if CONFIG_PATH.exists() else HERE / "config.json", encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -6842,12 +6850,14 @@ def save_config(cfg):
 
 def make_shortcut(link, arguments=""):
     """A shortcut that starts SnapNote without a console window."""
-    pythonw = Path(sys.executable).with_name("pythonw.exe")
+    target = PROGRAM if INSTALLED else Path(sys.executable).with_name("pythonw.exe")
+    if not INSTALLED:
+        arguments = f'"{HERE / "snapnote.py"}" {arguments}'.strip()
     script = ("$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:SN_LINK); "
               "$s.TargetPath = $env:SN_TARGET; $s.Arguments = $env:SN_ARGS; $s.WorkingDirectory = $env:SN_DIR; "
               "$s.IconLocation = $env:SN_ICON; $s.Description = 'SnapNote: screenshot + note to any chat app'; $s.Save()")
-    env = dict(os.environ, SN_LINK=str(link), SN_TARGET=str(pythonw), SN_ARGS=f'"{HERE / "snapnote.py"}" {arguments}'.strip(),
-               SN_DIR=str(HERE), SN_ICON=f"{ICON_ON},0")
+    env = dict(os.environ, SN_LINK=str(link), SN_TARGET=str(target), SN_ARGS=arguments,
+               SN_DIR=str(PROGRAM.parent), SN_ICON=f"{ICON_ON},0")
     subprocess.run(["powershell", "-NoProfile", "-Command", script], env=env, check=True,
                    creationflags=subprocess.CREATE_NO_WINDOW)
 
@@ -6866,6 +6876,7 @@ def set_autostart(on):
 
 def check(cfg):
     """Show what SnapNote can see, without hooking the mouse or showing anything."""
+    print(f"SnapNote {VERSION}, your files: {DATA}")
     root = tk.Tk()
     root.withdraw()
     print(f"Screen zoom: main {monitor_scale(10, 10):.2f}x, left {monitor_scale(-10, 700):.2f}x")
@@ -6929,6 +6940,16 @@ def already_running():
     return True
 
 
+def quit_running():
+    """Close the SnapNote that is on now (for the installer: its files must be free). An open note goes to History."""
+    hwnd = user32.FindWindowW(Tray.CLASS, None)
+    if hwnd:
+        user32.PostMessageW(hwnd, WM_STOP, 0, 0)
+    end = time.time() + 8
+    while user32.FindWindowW(Tray.CLASS, None) and time.time() < end:
+        time.sleep(0.1)
+
+
 def install():
     """Make SnapNote shortcuts (Start menu and this folder) that start it without a console window."""
     ensure_icons()
@@ -6944,5 +6965,7 @@ if __name__ == "__main__":
         check(config)
     elif "--install" in sys.argv:
         install()
+    elif "--quit" in sys.argv:
+        quit_running()
     elif not already_running():
         App(config).run()

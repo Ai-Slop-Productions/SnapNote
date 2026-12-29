@@ -8,3 +8,6 @@ backups/
 SnapNote.lnk
 whisper/
 __pycache__/
+# Made by packaging/build.ps1
+dist/
+build/

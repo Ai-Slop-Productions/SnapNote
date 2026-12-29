@@ -17,18 +17,31 @@ A small Windows app in one Python file. It works with the apps you already have 
 - **A short tour** the first time shows how it works.
 
 ## Install (Windows 11)
-1. On this page choose **Code > Download ZIP** and unpack it in a folder where it can stay.
+**[Download SnapNote-Setup.exe](https://github.com/Simplify-Software-Productions/SnapNote/releases/latest/download/SnapNote-Setup.exe)**,
+open it and follow the steps. No Python and no administrator rights needed.
+
+**Windows may say "Windows protected your PC".** The installer is not signed with a paid certificate yet. If you downloaded it from this
+page, choose **More info > Run anyway**. A virus scanner may also ask about it, because SnapNote watches the mouse and keyboard for its
+shortcut. Rather not? All the code is here to read, and you can run it from source.
+
+SnapNote then starts with Windows; you can turn that off in its Settings. To update, run the newer installer over it. To remove it, use
+Windows **Settings > Apps**. Your screenshots and settings stay in `%LOCALAPPDATA%\SnapNote`; delete that folder too if you want them gone.
+
+<details><summary>Run it from source instead</summary>
+
+1. **Code > Download ZIP**, and unpack it in a folder where it can stay.
 2. Double-click **Install SnapNote.cmd**. If Python is missing it installs Python with winget; then run it once more.
-3. Start **SnapNote** from the Start menu.
+   Or by hand: `pip install -r requirements.txt`, then `python snapnote.py --install`.
+3. Start **SnapNote** from the Start menu. Your screenshots and settings are kept in the same folder.
 
-SnapNote then starts with Windows. You can turn that off in its Settings.
-Or by hand: `pip install -r requirements.txt`, then `python snapnote.py --install`.
+To make the installer yourself: `packaging/build.ps1`.
+</details>
 
-It was built and used on Windows 11. Other versions are not tested. Windows may warn about a downloaded `.cmd` file; you can read
-the file first, it is short.
+It was built and used on Windows 11. Other versions are not tested.
 
 ## Privacy: what it reads and what leaves your PC
-- **Stays here:** your screenshots and notes (`shots/`), what it remembers (`snapnote-state.json`) and its log. There is no
+- **Stays here:** your screenshots and notes (`shots/`), what it remembers (`snapnote-state.json`) and its log, all in
+  `%LOCALAPPDATA%\SnapNote` (from source: the folder it runs from). There is no
   tracking and no SnapNote server.
 - **Leaves your PC when you do it:** what you send goes to the app you picked. **Image search uploads your screenshot** to the
   service you choose (Google Lens, Bing, TinEye or Yandex).
@@ -52,8 +65,8 @@ apps can break sending to it.
 - **History**: every screenshot + note you sent, newest first. Search, Send again, Copy text,
   Copy picture, Open picture. Use it when a send went wrong.
   If you do not see it, it may be under the **^** arrow next to the clock.
-- Problems are written to `snapnote.log`. `start.bat` runs it with a console window instead.
-- Moved this folder? Run `python snapnote.py --install` again and re-pin.
+- Problems are written to `snapnote.log`. From source, `start.bat` runs it with a console window instead.
+- From source and moved the folder? Run `python snapnote.py --install` again and re-pin.
 
 ## Using it
 | Do this | What happens |
@@ -92,7 +105,7 @@ apps can break sending to it.
 - `hold_key`: `"ctrl+shift"` (default), or `"shift"`, `"alt"`, etc.
 - `press_enter_in_chat`: `false` (default) = paste only, you press Enter yourself; `true` = SnapNote sends it.
 - `wait_after_image_ms`: raise it if the note arrives before the picture.
-- `shots_folder`: where screenshots are kept (empty = `shots/` here).
+- `shots_folder`: where screenshots are kept (empty = `shots/` next to your settings).
 - `new_chat_wait_ms`: raise it if a new chat opens too slowly and the paste is missed.
 - `attach_video_file`: `false` = do not attach the video (its path is still in the note).
 - `wait_after_video_ms`: time for the chat app to take the attached video before Enter.
@@ -102,10 +115,13 @@ apps can break sending to it.
 
 ## Talking your note
 - Optional, and not included here: put [whisper.cpp](https://github.com/ggml-org/whisper.cpp) for Windows in `whisper/bin/Release` and its
-  `ggml-small.bin` model in `whisper/`. It also needs ffmpeg (see above). Without them everything else works.
+  `ggml-small.bin` model in `whisper/`. That `whisper` folder goes in `%LOCALAPPDATA%\SnapNote` (from source: next to `snapnote.py`). It also needs ffmpeg (see above). Without them everything else works.
+- It writes the language you speak, Dutch and English included. If it picks the wrong one, choose a fixed one under
+  **Settings > Dictation language**; a fixed language also translates the other one into it.
 - Whisper runs on this PC; your voice does not leave it. With an NVIDIA graphics card it uses the large-v3-turbo model there (`whisper/cuda12` + `whisper/turbo`); otherwise the small model on the processor (`whisper/bin/Release` + `ggml-small.bin`).
 - Names from your notes and Claude chat titles are given to Whisper as spelling hints.
 - After 10 minutes without talking the model leaves memory (frees the graphics card for games).
 
 ## License
-[MIT](LICENSE)
+[PolyForm Shield 1.0.0](LICENSE): read it, use it (at work too), change it and share it. What you may not do is use it to make a product
+that competes with SnapNote. This is a summary; the license itself counts. The first version on this page was released under MIT.

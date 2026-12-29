@@ -2,7 +2,7 @@
   "hold_key": "ctrl+shift",
   "drag_start_px": 6,
   "press_enter_in_chat": false,
-  "dictation_language": "en",
+  "dictation_language": "auto",
   "wait_after_image_ms": 600,
   "shots_folder": "",
   "targets": [
