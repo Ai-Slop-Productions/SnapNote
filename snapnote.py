@@ -10,6 +10,7 @@ import array
 import base64
 import bisect
 import ctypes
+import functools
 import ctypes.wintypes as wt
 import io
 import json
@@ -1399,6 +1400,7 @@ class Capture:
         if self.app.state.get("claude_chat") and "Claude" not in saved:  # older settings file
             saved["Claude"] = self.app.state["claude_chat"]
         self.dest, self.chats, self.all_chats = {}, {}, {}
+        self.web_windows = browser_windows()  # (ChatGPT can be in any browser)
         for r, h in self.choices:
             app = r["name"]
             everything = self.app.chats_of(r, h)
@@ -2783,7 +2785,7 @@ document.getElementById("f").submit();
         elif k == "web":
             rows.append(("new", None, app, "New chat", f"Opens {rule['url']} in your browser"))
             rows += [("chat", c["id"], app, c["title"], f"{c['project']}  ·  the tab you see in that window")
-                     for c in self.all_chats.get("Browser", [])]
+                     for c in self.web_windows]
         elif k == "search":
             rows += [("engine", key, app, e["title"], e["detail"]) for key, e in SEARCH_ENGINES.items()
                      if not q or q in e["title"].lower()]
@@ -4029,9 +4031,10 @@ _chat_files = {}  # file -> (changed time, contents): unchanged chat files are n
 
 def claude_chats():
     """Your Claude chats, read from the Claude app's own files (title, project, when you last used it)."""
-    base = Path(os.environ.get("LOCALAPPDATA", "")) / "Claude-Data"
+    local, roaming = Path(os.environ.get("LOCALAPPDATA", "")), Path(os.environ.get("APPDATA", ""))
     out = []
-    for f in base.glob("*/claude-code-sessions/*/*/local_*.json"):
+    for f in [*local.glob("Claude-Data/*/claude-code-sessions/*/*/local_*.json"),
+              *roaming.glob("Claude/claude-code-sessions/*/*/local_*.json")]:  # (where it is depends on how Claude was installed)
         try:
             changed = f.stat().st_mtime
             known = _chat_files.get(f)
@@ -4084,7 +4087,7 @@ def codex_chats():
 
 
 BROWSER_EXES = {"firefox.exe": "Firefox", "chrome.exe": "Chrome", "msedge.exe": "Edge", "brave.exe": "Brave",
-                "opera.exe": "Opera", "vivaldi.exe": "Vivaldi"}
+                "opera.exe": "Opera", "vivaldi.exe": "Vivaldi", "duckduckgo.exe": "DuckDuckGo"}
 
 
 CHAT_APP_EXES = {"discord.exe": "Discord", "discordptb.exe": "Discord PTB", "discordcanary.exe": "Discord Canary",
@@ -4125,8 +4128,10 @@ def chat_app_windows():
     return windows_of(CHAT_APP_EXES)
 
 
-CHAT_SOURCES = {"Claude": claude_chats, "Codex": codex_chats, "Browser": browser_windows}
-PICK_ONLY = {"Browser"}  # a destination you always pick yourself, never a guess
+CHAT_SOURCES = {"Claude": claude_chats, "Codex": codex_chats}
+for _exe, _name in BROWSER_EXES.items():  # each browser lists its own windows
+    CHAT_SOURCES[_name] = functools.partial(windows_of, {_exe: _name})
+PICK_ONLY = set(BROWSER_EXES.values())  # a destination you always pick yourself, never a guess
 
 
 def installed_packages():
@@ -4164,6 +4169,55 @@ def default_browser():
         return "Browser", None
 
 
+def registry_value(root, key, name="", view=0):
+    try:
+        with winreg.OpenKey(root, key, 0, winreg.KEY_READ | view) as k:
+            return str(winreg.QueryValueEx(k, name)[0])
+    except OSError:
+        return ""
+
+
+def command_program(command):
+    """The program file in a start command from the registry, if it is really there; else None."""
+    m = re.match(r'\s*"([^"]+)"|\s*(.+?\.exe)', os.path.expandvars(command), re.I)
+    path = (m.group(1) or m.group(2)) if m else ""
+    return path if path and Path(path).exists() else None
+
+
+def link_program(scheme):
+    """The program that opens this kind of link (claude://, codex://) on this PC, or None."""
+    return command_program(registry_value(winreg.HKEY_CLASSES_ROOT, scheme + r"\shell\open\command"))
+
+
+def installed_browsers(packages):
+    """The browsers from BROWSER_EXES that are on this PC, your default one first: [(name, program file)]."""
+    default, found = default_browser(), {}
+
+    def add(path):
+        name = BROWSER_EXES.get(Path(path).name.lower()) if path else None
+        if name:
+            found.setdefault(name, path)
+    if default[1] and Path(default[1]).exists():
+        add(default[1])
+    for root in (winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE):
+        for view in (winreg.KEY_WOW64_64KEY, winreg.KEY_WOW64_32KEY):
+            for exe in BROWSER_EXES:
+                add(command_program(f'"{registry_value(root, APP_PATHS + exe, view=view).strip(chr(34))}"'))
+            try:
+                with winreg.OpenKey(root, r"Software\Clients\StartMenuInternet", 0, winreg.KEY_READ | view) as k:
+                    names = [winreg.EnumKey(k, i) for i in range(winreg.QueryInfoKey(k)[0])]
+            except OSError:
+                continue
+            for n in names:
+                add(command_program(registry_value(root, rf"Software\Clients\StartMenuInternet\{n}\shell\open\command", view=view)))
+    if "DuckDuckGo.DesktopBrowser" in packages:  # (a Store kind of app: not in the lists above)
+        found.setdefault("DuckDuckGo", str(Path(packages["DuckDuckGo.DesktopBrowser"]) / "DuckDuckGo.exe"))
+    return list(found.items())
+
+
+APP_PATHS = "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\"
+
+
 def html_escape(text):
     return text.replace("&", "&amp;").replace('"', "&quot;").replace("<", "&lt;").replace(">", "&gt;")
 
@@ -4178,7 +4232,7 @@ def post_file(url, field, data, name="snapnote.png"):
 
 
 def build_destinations():
-    """The apps in the row. Claude, Codex, ChatGPT, your browser (also Google Lens), and the chat apps on this PC."""
+    """The apps in the row: from this fixed list, only what is on this PC (ChatGPT and image search are websites: always)."""
     pk = installed_packages()
     home, roaming = os.environ.get("LOCALAPPDATA", ""), os.environ.get("APPDATA", "")
 
@@ -4189,16 +4243,18 @@ def build_destinations():
         found = sorted(Path(home).glob(pattern))
         return str(found[-1]) if found else None
 
-    browser_name, browser_exe = default_browser()
-    out = [dict(name="Claude", kind="links", color="#D97757", app_exe=["claude.exe"], icon_path=package("Claude"),
+    claude = package("Claude") or link_program("claude") or newest("AnthropicClaude/claude.exe")
+    codex = package("OpenAI.Codex") or link_program("codex")
+    out = [dict(name="Claude", kind="links", color="#D97757", app_exe=["claude.exe"], icon_path=claude,
                 link="claude://"),
            dict(name="Codex", kind="links", color="#10A37F", app_exe=["chatgpt.exe", "codex.exe"],
-                app_path_contains=["OpenAI.Codex", "\\Codex\\"], icon_path=package("OpenAI.Codex"), link="codex://"),
+                app_path_contains=["OpenAI.Codex", "\\Codex\\"], icon_path=codex, link="codex://"),
            dict(name="ChatGPT", kind="web", color="#10A37F", app_exe=[], icon_path=package("OpenAI.ChatGPT-Desktop"),
                 url="https://chatgpt.com/", title_has="ChatGPT"),
-           dict(name="Browser", label=browser_name, kind="browser", color="#3B82F6", app_exe=list(BROWSER_EXES),
-                icon_path=browser_exe),
+           *(dict(name=name, kind="browser", color="#3B82F6", icon_path=path,
+                  app_exe=[e for e, n in BROWSER_EXES.items() if n == name]) for name, path in installed_browsers(pk)),
            dict(name="Image search", kind="search", color="#4285F4", app_exe=[], glyph=GLYPH_SEARCH)]
+    out = [r for r in out if r["kind"] != "links" or r["icon_path"]]  # no Claude or Codex app here: not in the row
     apps = [dict(name="WhatsApp", kind="whatsapp", color="#25D366", app_exe=["whatsapp.exe", "whatsapp.root.exe"],
                  icon_path=package("5319275A.WhatsAppDesktop"), link="whatsapp://", image_wait=0.7),
             dict(name="Discord", kind="discord", color="#5865F2", app_exe=["discord.exe"],
@@ -6104,6 +6160,8 @@ class App:
         self.root.title("SnapNote")
         self.owner = root_hwnd(self.root)
         self.targets = Targets(build_destinations())
+        if "Browser" in cfg.get("hidden_apps", []):  # (until 2026-12-29 all browsers were one entry)
+            cfg["hidden_apps"] = [a for a in cfg["hidden_apps"] if a != "Browser"] + list(BROWSER_EXES.values())
         self.targets.hidden = set(cfg.get("hidden_apps", []))
         LOOK.update(look=cfg.get("look", "auto"), accent=cfg.get("accent", "blue"))
         self._waiting_shown = False

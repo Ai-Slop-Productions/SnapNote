@@ -10,7 +10,7 @@ A small Windows app in one Python file. It works with the apps you already have 
 
 ## What it does
 - **Snap** any area, and draw on it: pen, highlighter, arrow, box, text, crop.
-- **Put it in a chat** with your note, in the app you pick.
+- **Put it in a chat** with your note, in the app you pick. You see only the supported apps and browsers that are on your PC.
 - **Copy** it instead: Ctrl + C, then paste it in a program, a chat, or as a file in a folder.
 - **More when you need it:** several screenshots in one message, a 5 second timer, short screen videos, image search, and talking
   instead of typing.
@@ -81,9 +81,9 @@ apps can break sending to it.
 | Click the app name | Pick where it goes: [Claude] [Codex] tabs, + New chat (give it a name), the chat on screen, or a recent chat |
 | (automatic) | Claude: the chat you last sent to, unless you since opened another chat and typed there or stayed 90 s. Codex: the chat you last sent to |
 | (on release + while you type) | Claude: if the snapped window's title and your note clearly point to one project, its newest chat is picked and marked "suggested". Picking a chat yourself stops this for that capture |
-| Tab | Switch between Claude, Codex, Browser and Chat apps |
+| Tab | Switch between the apps in the row |
 | Chat apps tab (in the app list) | Discord, WhatsApp, Telegram, Signal, Slack, Teams, ...: pick the window yourself; the chat open there gets it. Add more apps in config.json under "Chat apps" |
-| Browser tab (in the app list) | Send to a browser window, e.g. your ChatGPT chat: pick the window yourself (the tab you see in it). Never chosen automatically; the bubble shows the window's current title |
+| Browsers (in the app list) | Firefox, Chrome, Edge, Brave, Opera, Vivaldi and DuckDuckGo, if you have them. Send to a browser window, e.g. your ChatGPT chat: pick the window yourself (the tab you see in it). Never chosen automatically; the bubble shows the window's current title |
 | Esc (any time, even mid-drag), or click outside the box and bubble | Cancel, and you are back where you were |
 | Drag inside the bright box | Draw to circle or mark things (Ctrl+Z undoes a line) |
 | Clock button | Your recent sends: pick one to load its picture + note, Enter puts it in the chat again |
